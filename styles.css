@@ -731,6 +731,17 @@ button:focus-visible {
   }
 }
 
+/* Back button at the bottom of inner pages */
+.back-row {
+  margin-top: 1.6rem;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.standalone-next:has(+ .back-row) {
+  margin-bottom: 0;
+}
+
 /* Keep legacy corner decorations disabled. */
 .quilt-mark,
 .quilt-mark::before,
