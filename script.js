@@ -42,9 +42,10 @@
   const year = document.querySelector("#year");
   if (year) year.textContent = new Date().getFullYear();
 
-  const canvas = document.querySelector("#ambient-bg");
-  const motionButton = document.querySelector("#motion-toggle");
-  if (!canvas || !motionButton) return;
+  // Every page gets the same background, including pages with only navigation.
+  const canvas = document.createElement("canvas");
+  canvas.id = "ambient-bg";
+  canvas.setAttribute("aria-hidden", "true");
 
   // 1) Ask the browser for a WebGL drawing context.
   // If WebGL is unavailable, the CSS paper background remains as the fallback.
@@ -58,10 +59,7 @@
       }) || canvas.getContext("experimental-webgl");
   } catch (_) {}
 
-  if (!gl) {
-    canvas.style.display = "none";
-    return;
-  }
+  if (!gl) return;
 
   // 2) A vertex shader draws one oversized triangle that covers the screen.
   // The interesting work happens in the fragment shader below.
@@ -228,9 +226,14 @@
 
     gl.useProgram(program);
   } catch (_) {
-    canvas.style.display = "none";
     return;
   }
+
+  document.body.prepend(canvas);
+  const motionButton = document.createElement("button");
+  motionButton.id = "motion-toggle";
+  motionButton.type = "button";
+  document.body.append(motionButton);
 
   // One oversized triangle covers the full viewport.
   const triangleBuffer = gl.createBuffer();
@@ -327,7 +330,11 @@
       (window.innerHeight - clientY) * pixelRatio;
   }
 
-  window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("resize", () => {
+    resizeCanvas();
+    // Resizing clears the WebGL buffer even when drift is paused.
+    paintFrame();
+  });
 
   window.addEventListener(
     "pointermove",
@@ -430,37 +437,31 @@
         ? "Pause the background motion"
         : "Resume the background motion";
 
-    try {
-      localStorage.setItem(
-        "background-motion",
-        enabled ? "on" : "off"
-      );
-    } catch (_) {}
-
-    if (enabled) beginAnimation();
+    if (enabled) {
+      beginAnimation();
+    } else if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = 0;
+    }
   }
 
-  motionButton.hidden = false;
-  motionButton.addEventListener(
-    "click",
-    () => setMotion(!isRunning)
-  );
+  // Save explicit choices only. Otherwise follow the system motion setting.
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function syncMotion() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem("background-motion");
+    } catch (_) {}
+    setMotion(saved === null ? !reducedMotion.matches : saved === "on");
+  }
 
-  // Respect a saved choice first; otherwise respect reduced-motion.
-  let savedMotion = null;
-
-  try {
-    savedMotion =
-      localStorage.getItem("background-motion");
-  } catch (_) {}
-
-  const reducedMotion =
-    window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  const shouldStart =
-    savedMotion !== null
-      ? savedMotion === "on"
-      : !reducedMotion.matches;
+  motionButton.addEventListener("click", () => {
+    setMotion(!isRunning);
+    try {
+      localStorage.setItem("background-motion", isRunning ? "on" : "off");
+    } catch (_) {}
+  });
+  reducedMotion.addEventListener?.("change", syncMotion);
 
   // Re-read the CSS colors when the operating system theme changes.
   const darkMode =
@@ -484,8 +485,30 @@
     }
   );
 
-  setMotion(shouldStart);
+  // Carry the current pattern across navigation, including history restores.
+  window.addEventListener("pagehide", () => {
+    try {
+      sessionStorage.setItem("ambient-frame", JSON.stringify([
+        simulationTime, mouse[0] / canvas.width, mouse[1] / canvas.height
+      ]));
+    } catch (_) {}
+  });
 
-  // Always draw once, even when motion is disabled.
-  paintFrame();
+  function restoreBackground() {
+    try {
+      const frame = JSON.parse(sessionStorage.getItem("ambient-frame"));
+      if (Array.isArray(frame) && frame.length === 3 && frame.every(Number.isFinite)) {
+        simulationTime = frame[0];
+        mouse[0] = mouseTarget[0] = frame[1] * canvas.width;
+        mouse[1] = mouseTarget[1] = frame[2] * canvas.height;
+      }
+    } catch (_) {}
+    syncMotion();
+    paintFrame();
+  }
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) restoreBackground();
+  });
+  restoreBackground();
 })();

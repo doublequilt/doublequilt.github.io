@@ -1,0 +1,64 @@
+/* Site-wide background. Keep the palette, texture and motion independent of page layouts. */
+:root {
+  --flow-primary: #5d7896;
+  --flow-accent: #a66a55;
+  --paper: #f5f6f3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --flow-primary: #8aa8c2;
+    --flow-accent: #d79a82;
+    --paper: #111820;
+  }
+}
+
+html {
+  background: var(--paper);
+}
+
+body {
+  isolation: isolate;
+  background: transparent;
+}
+
+#ambient-bg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -2;
+  pointer-events: none;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+#motion-toggle {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 60;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  color: var(--muted);
+  font: 500 0.64rem/1 var(--font-mono);
+  cursor: pointer;
+  opacity: 0.54;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+#motion-toggle:hover {
+  opacity: 1;
+  color: var(--accent);
+}
