@@ -581,7 +581,8 @@ button:focus-visible {
   color: #fff;
 }
 
-@media (max-width: 760px) {
+/* Switch to the menu before the seven navigation links overflow. */
+@media (max-width: 56rem) {
   .topbar {
     padding: 0.55rem 0.55rem 0;
   }
@@ -618,7 +619,9 @@ button:focus-visible {
   .primary-nav a[aria-current="page"]::after {
     display: none;
   }
+}
 
+@media (max-width: 760px) {
   .portfolio-grid {
     grid-template-columns: 1fr;
   }
